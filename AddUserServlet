@@ -1,0 +1,66 @@
+package controller;
+
+import java.io.IOException;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+import util.DBConnection;
+
+@WebServlet("/addUser")
+public class AddUserServlet extends HttpServlet {
+
+    @Override
+    protected void doPost(HttpServletRequest req, HttpServletResponse res)
+            throws ServletException, IOException {
+
+        // 🔐 ADMIN SESSION CHECK
+        HttpSession session = req.getSession(false);
+        if (session == null || session.getAttribute("role") == null ||
+            !"ADMIN".equals(session.getAttribute("role"))) {
+
+            res.sendRedirect("login.jsp");
+            return;
+        }
+
+        // 🔹 READ PARAMETERS
+        String name = req.getParameter("name");
+        String email = req.getParameter("email");
+        String password = req.getParameter("password");
+        String role = req.getParameter("role"); // AGENT or TRAVELER
+
+        if (name == null || email == null || password == null || role == null ||
+            name.trim().isEmpty() || email.trim().isEmpty() ||
+            password.trim().isEmpty() || role.trim().isEmpty()) {
+
+            res.sendRedirect("admin/addUser.jsp?error=missing");
+            return;
+        }
+
+        try {
+            Connection con = DBConnection.getConnection();
+            PreparedStatement ps = con.prepareStatement(
+                "INSERT INTO users (name, email, password, role, status) " +
+                "VALUES (?, ?, ?, ?, 'ACTIVE')"
+            );
+
+            ps.setString(1, name);
+            ps.setString(2, email);
+            ps.setString(3, password);
+            ps.setString(4, role);
+
+            ps.executeUpdate();
+
+            res.sendRedirect("admin/addUser.jsp?success=1");
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            res.sendRedirect("admin/addUser.jsp?error=server");
+        }
+    }
+}
